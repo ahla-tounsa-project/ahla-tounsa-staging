@@ -2225,18 +2225,39 @@ function resetTurnstile(table){
  }
 }
 
+let heicConverterPromise=null;
+async function convertHeicToBrowserImage(file){
+ if(!heicConverterPromise){
+  heicConverterPromise=new Promise((resolve,reject)=>{
+   if(typeof window.heic2any==="function"){resolve(window.heic2any);return;}
+   const script=document.createElement("script");
+   script.src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
+   script.async=true;
+   script.onload=()=>typeof window.heic2any==="function"?resolve(window.heic2any):reject(new Error("تعذّر تحميل محوّل HEIC."));
+   script.onerror=()=>reject(new Error("تعذّر تحميل محوّل HEIC. تأكّد من اتصال الإنترنت ثم عاود."));
+   document.head.appendChild(script);
+  });
+ }
+ const converter=await heicConverterPromise;
+ const converted=await converter({blob:file,toType:"image/png",quality:0.92});
+ return Array.isArray(converted)?converted[0]:converted;
+}
 async function prepareImageForUpload(file){
  if(!file)return null;
  const safeOriginalTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
- if(file.type&&!file.type.toLowerCase().startsWith("image/"))throw new Error("الملف المختار موش صورة.");
+ const fileName=(file.name||"").toLowerCase();
+ const fileType=(file.type||"").toLowerCase();
+ const isHeic=/\\.(heic|heif)$/.test(fileName)||["image/heic","image/heif","image/heic-sequence","image/heif-sequence"].includes(fileType);
+ if(fileType&&!fileType.startsWith("image/"))throw new Error("الملف المختار موش صورة.");
  if(file.size<1||file.size>12582912)throw new Error("حجم الصورة الأصلية لازم ما يفوتش 12 ميغابايت.");
- let bitmap=null,imageUrl=null;
+ let bitmap=null,imageUrl=null,sourceFile=file;
  try{
+  if(isHeic)sourceFile=await convertHeicToBrowserImage(file);
   try{
    if(typeof createImageBitmap!=="function")throw new Error("createImageBitmap unavailable");
-   bitmap=await createImageBitmap(file);
+   bitmap=await createImageBitmap(sourceFile);
   }catch(error){
-   imageUrl=URL.createObjectURL(file);
+   imageUrl=URL.createObjectURL(sourceFile);
    bitmap=await new Promise((resolve,reject)=>{
     const image=new Image();
     image.onload=()=>resolve(image);
