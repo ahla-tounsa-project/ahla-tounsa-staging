@@ -2227,9 +2227,9 @@ function resetTurnstile(table){
 
 async function prepareImageForUpload(file){
  if(!file)return null;
- const allowedTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
- if(!file.type||!allowedTypes[file.type])throw new Error("الصورة لازم تكون JPG أو PNG أو WebP. إذا كانت HEIC أو AVIF حوّلها إلى JPG من الاستوديو.");
- if(file.size<1||file.size>3145728)throw new Error("حجم الصورة لازم ما يفوتش 3 ميغابايت.");
+ const safeOriginalTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+ if(file.type&&!file.type.toLowerCase().startsWith("image/"))throw new Error("الملف المختار موش صورة.");
+ if(file.size<1||file.size>12582912)throw new Error("حجم الصورة الأصلية لازم ما يفوتش 12 ميغابايت.");
  let bitmap=null,imageUrl=null;
  try{
   try{
@@ -2240,7 +2240,7 @@ async function prepareImageForUpload(file){
    bitmap=await new Promise((resolve,reject)=>{
     const image=new Image();
     image.onload=()=>resolve(image);
-    image.onerror=()=>reject(new Error("تعذّر فكّ الصورة داخل المتصفح."));
+    image.onerror=()=>reject(new Error("المتصفح ما قدرش يفتح صيغة الصورة هاذي. جرّب فتحها وحفظها بصيغة صورة عادية من جهازك."));
     image.src=imageUrl;
    });
   }
@@ -2256,7 +2256,7 @@ async function prepareImageForUpload(file){
    result=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality));
    if(result&&result.type==="image/webp"&&result.size<=2800000)break;
   }
-  if(!result||result.type!=="image/webp")throw new Error("المتصفح ما يدعمش تحويل الصورة إلى WebP.");
+  if(!result||result.type!=="image/webp")throw new Error("المتصفح ما يدعمش تحويل الصورة للصيغة الآمنة.");
   if(result.size>2800000){
    const smaller=document.createElement("canvas"),ratio=1600/Math.max(canvas.width,canvas.height);
    smaller.width=Math.max(1,Math.round(canvas.width*ratio));smaller.height=Math.max(1,Math.round(canvas.height*ratio));
@@ -2264,15 +2264,14 @@ async function prepareImageForUpload(file){
    smallerContext.drawImage(canvas,0,0,smaller.width,smaller.height);
    result=await new Promise(resolve=>smaller.toBlob(resolve,"image/webp",0.68));
   }
-  if(!result||result.size>2800000)throw new Error("الصورة كبيرة برشا حتى بعد تجهيزها.");
-  return new File([result],"product-image.webp",{type:"image/webp",lastModified:Date.now()});
+  if(!result||result.size>2800000)throw new Error("الصورة كبيرة برشا حتى بعد ضغطها.");
+  return new File([result],"uploaded-image.webp",{type:"image/webp",lastModified:Date.now()});
  }catch(processingError){
-  // If this browser cannot decode a valid supported image, send the original.
-  // The Edge Function independently checks MIME, size, and file signature.
-  if(allowedTypes[file.type]&&file.size<=3145728){
-   return new File([file],"original-image."+allowedTypes[file.type],{type:file.type,lastModified:file.lastModified||Date.now()});
+  // Preserve the original only for formats validated by the server.
+  if(safeOriginalTypes[file.type]&&file.size<=3145728){
+   return new File([file],"original-image."+safeOriginalTypes[file.type],{type:file.type,lastModified:file.lastModified||Date.now()});
   }
-  throw new Error(processingError?.message||"ما نجّمش نجهّز الصورة. جرّب JPG أو PNG أو WebP أصغر من 3 ميغابايت.");
+  throw new Error(processingError?.message||"ما نجّمش نجهّز الصورة. جرّب صيغة أخرى يدعمها المتصفح.");
  }finally{
   if(bitmap&&typeof bitmap.close==="function")bitmap.close();
   if(imageUrl)URL.revokeObjectURL(imageUrl);
