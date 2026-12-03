@@ -2247,7 +2247,7 @@ async function prepareImageForUpload(file){
  const safeOriginalTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
  const fileName=(file.name||"").toLowerCase();
  const fileType=(file.type||"").toLowerCase();
- const isHeic=/\\.(heic|heif)$/.test(fileName)||["image/heic","image/heif","image/heic-sequence","image/heif-sequence"].includes(fileType);
+ const isHeic=/\.(heic|heif)$/.test(fileName)||["image/heic","image/heif","image/heic-sequence","image/heif-sequence"].includes(fileType);
  if(fileType&&!fileType.startsWith("image/"))throw new Error("الملف المختار موش صورة.");
  if(file.size<1||file.size>12582912)throw new Error("حجم الصورة الأصلية لازم ما يفوتش 12 ميغابايت.");
  let bitmap=null,imageUrl=null,sourceFile=file;
